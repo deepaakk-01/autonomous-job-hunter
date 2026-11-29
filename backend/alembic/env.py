@@ -1,10 +1,12 @@
 from logging.config import fileConfig
 
 from alembic import context
+from sqlalchemy.engine import Connection
 
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import engine
+import app.models  # noqa: F401 -- register mapped tables in Base.metadata
 
 config = context.config
 
@@ -27,11 +29,19 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+    connection = config.attributes.get("connection")
+    if connection is None:
+        with engine.connect() as engine_connection:
+            _run_migrations_with_connection(engine_connection)
+    else:
+        _run_migrations_with_connection(connection)
 
-        with context.begin_transaction():
-            context.run_migrations()
+
+def _run_migrations_with_connection(connection: Connection) -> None:
+    context.configure(connection=connection, target_metadata=target_metadata)
+
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 if context.is_offline_mode():
