@@ -145,3 +145,8 @@ npm run build
 ## Privacy and safety
 
 Never commit `.env`, API keys, access tokens, candidate resumes, local storage, database files, or personal application data. The repository contains application source, configuration templates, documentation and test fixtures only. Keep external AI processing opt-in and review generated materials before manual submission.
+
+## License
+
+Original project code and documentation are licensed under the [MIT License](LICENSE). Third-party dependencies and bundled data remain subject to their respective licenses. In particular, the bundled GeoNames city extract is licensed under CC BY 4.0; see [attribution and data source](docs/Job_Discovery.md).
+
