@@ -258,10 +258,29 @@ erDiagram
         timestamp observed_at
     }
 
+    DISCOVERY_QUERY_LISTING {
+        uuid query_id PK,FK
+        uuid listing_id PK,FK
+        uuid source_id FK
+        uuid listing_snapshot_id FK
+    }
+
+    JOB_LISTING_VERIFICATION {
+        uuid verification_id PK
+        uuid listing_id FK
+        uuid listing_snapshot_id FK
+        timestamp checked_at
+        string outcome
+        json evidence
+    }
+
     JOB_ANALYSIS {
         uuid analysis_id PK
         uuid job_id FK
+        uuid listing_snapshot_id FK
         int analysis_version
+        json analysis_configuration
+        string configuration_hash
         json requirements
         json eligibility
         string analysis_status
@@ -270,11 +289,26 @@ erDiagram
         timestamp analyzed_at
     }
 
+    JOB_REQUIREMENT_REVIEW {
+        uuid review_id PK
+        uuid candidate_id FK
+        uuid job_id FK
+        uuid listing_snapshot_id FK
+        string configuration_hash
+        integer review_version
+        uuid reviewed_by_user_id FK
+        datetime reviewed_at
+        string review_status
+        json review_evidence
+        integer edit_version
+    }
+
     JOB_MATCH {
         uuid match_id PK
         uuid candidate_id FK
         uuid job_id FK
         uuid analysis_id FK
+        uuid review_id FK
         int profile_version
         string candidate_fact_snapshot_hash
         decimal match_score
@@ -423,6 +457,7 @@ erDiagram
         timestamp completed_at
         string error_code
         string error_message
+        json discovery_context
     }
 
     AGENT_RUN {
@@ -572,14 +607,26 @@ erDiagram
     JOB_SOURCE ||--o{ DISCOVERY_QUERY : executes_on
     ROLE_SUGGESTION o|--o{ DISCOVERY_QUERY : informs
     WORKFLOW_RUN o|--o{ DISCOVERY_QUERY : contains
-    DISCOVERY_QUERY o|--o{ JOB_SOURCE_LISTING : discovers
+    DISCOVERY_QUERY o|--o{ JOB_SOURCE_LISTING : first_discovered
+    DISCOVERY_QUERY ||--o{ DISCOVERY_QUERY_LISTING : records
+    JOB_SOURCE_LISTING ||--o{ DISCOVERY_QUERY_LISTING : observed_by
+    JOB_LISTING_SNAPSHOT ||--o{ DISCOVERY_QUERY_LISTING : captured_as
+    JOB_SOURCE ||--o{ DISCOVERY_QUERY_LISTING : verifies_source
     JOB_SOURCE ||--o{ JOB_SOURCE_LISTING : publishes
     JOB ||--o{ JOB_SOURCE_LISTING : represented_by
     JOB_SOURCE_LISTING ||--o{ JOB_LISTING_SNAPSHOT : observed_as
+    JOB_SOURCE_LISTING ||--o{ JOB_LISTING_VERIFICATION : checked_as
+    JOB_LISTING_SNAPSHOT ||--o{ JOB_LISTING_VERIFICATION : verified_version
+    JOB_LISTING_SNAPSHOT ||--o{ JOB_ANALYSIS : analyzed_version
     JOB ||--o{ JOB_ANALYSIS : analyzed_in
     CANDIDATE_PROFILE ||--o{ JOB_MATCH : receives
     JOB ||--o{ JOB_MATCH : matched_to
-    JOB_ANALYSIS ||--o{ JOB_MATCH : evaluated_against
+    CANDIDATE_PROFILE ||--o{ JOB_REQUIREMENT_REVIEW : owns
+    USER_ACCOUNT ||--o{ JOB_REQUIREMENT_REVIEW : reviews
+    JOB ||--o{ JOB_REQUIREMENT_REVIEW : reviewed_for
+    JOB_LISTING_SNAPSHOT ||--o{ JOB_REQUIREMENT_REVIEW : reviewed_version
+    JOB_ANALYSIS o|--o{ JOB_MATCH : evaluated_against
+    JOB_REQUIREMENT_REVIEW o|--o{ JOB_MATCH : evaluated_against
     JOB_MATCH ||--o{ JOB_MATCH_FACT : explained_by
     CANDIDATE_FACT ||--o{ JOB_MATCH_FACT : contributes
 
@@ -664,17 +711,41 @@ erDiagram
 
 ### Job discovery and provenance
 
+-   A `JOB_REQUIREMENT_REVIEW` belongs to one candidate and the owning
+    account, a canonical job, an immutable listing snapshot, and one
+    extraction configuration. The lifecycle is `draft` → `validated`.
+    Validated versions are immutable. A `JOB_MATCH` references exactly
+    one completed automatic analysis or validated review. A reviewed
+    match must have the same candidate and canonical job as its review.
+
 -   `JOB` is the canonical deduplicated job record.
 -   `JOB_SOURCE_LISTING` preserves each source-specific listing,
     external ID, URL, source status, and source description.
 -   `JOB_LISTING_SNAPSHOT` preserves changes observed in a source
     listing over time.
+-   Phase 3B uses `JOB_SOURCE_LISTING.query_id` as immutable optional
+    first-discovery provenance. `DISCOVERY_QUERY_LISTING` records each
+    subsequent query/listing observation against the exact snapshot. Its
+    composite references enforce query/listing source and snapshot ownership.
+-   A `job_discovery` workflow carries `discovery_context` with the
+    profile version and role-plan digest. Current candidate/job associations
+    are derived from candidate-owned observations for that context and
+    deduplicated by canonical job. Historical runs remain separately accessible.
 -   Enforce source-level uniqueness for external IDs where present;
     prevent duplicate listing URLs per source where appropriate.
 -   `JOB_ANALYSIS` is versioned. A changed job description or materially
     changed requirements must result in a new analysis version.
--   `JOB_MATCH` records which profile version/fact snapshot and job
-    analysis were used. `JOB_MATCH_FACT` provides relational
+-   Phase 3D.1 binds each completed public analysis to the exact immutable
+    listing snapshot and versioned extraction configuration. Global public
+    requirements and prerequisites are separate from candidate comparisons.
+    `JOB_LISTING_VERIFICATION` records append-only source checks tied to the
+    exact observed snapshot. Candidate ownership is established through saved
+    discovery observations before verification or evidence retrieval.
+-   `JOB_MATCH` records which profile version, fact snapshot, and automatic
+    analysis or candidate-owned reviewed version were used. Policy version, UTC evaluation day and role-evidence
+    fingerprint are stored in the existing score breakdown. Scored matches
+    use the approved v1.0 eligibility and relevance policy.
+    `JOB_MATCH_FACT` provides relational
     traceability to facts behind the match.
 
 ### Applications, approvals, and submission safety

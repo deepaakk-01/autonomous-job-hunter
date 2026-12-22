@@ -1,0 +1,90 @@
+.hunt-fields,
+.hunt-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.hunt-fields {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  margin-block: 1rem;
+}
+
+.hunt-fields label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.hunt-fields input,
+.hunt-fields select {
+  inline-size: 100%;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 0.55rem;
+  background: transparent;
+  padding: 0.55rem 0.7rem;
+}
+
+.hunt-fields select option {
+  background: Canvas;
+  color: CanvasText;
+}
+
+.hunt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-block: 1rem;
+}
+
+.hunt-preview {
+  max-block-size: 28rem;
+  margin-block: 0.5rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 0.8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.workspace-page summary,
+.advanced-nav summary {
+  cursor: pointer;
+  padding-block: 0.45rem;
+}
+
+.advanced-nav {
+  margin-top: 1.1rem;
+}
+
+.application-document p { margin: 0.28rem 0; }
+.application-document [data-kind="name"] { font-weight: 750; font-size: 1.65rem; }
+.application-document [data-kind="section"] { margin-top: 0.85rem; font-weight: 700; border-bottom: 1px solid currentColor; }
+.application-document [data-kind="name"],
+.application-document [data-kind="location"],
+.application-document [data-kind="contact"] { text-align: center; }
+.application-document [data-kind="headline"],
+.application-document [data-kind="entry"] { font-weight: 650; }
+.application-document [data-kind="bullet"] { padding-inline-start: 1rem; }
+.application-document [data-kind="letter"] { margin-top: 0.8rem; }
+.application-document a { text-decoration: underline; }
+.discovery-cards {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+
+.discovery-card {
+  border: 1px solid var(--border, #d6dbe5);
+  border-radius: 0.85rem;
+  padding: 1rem;
+}
+
+.discovery-card h3 {
+  margin-block: 0 0.45rem;
+}
+
+.discovery-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -4,12 +4,15 @@
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-autonomous_job_hunter}
-      POSTGRES_USER: ${POSTGRES_USER:-ajh_app}
+      POSTGRES_USER: ${POSTGRES_USER:-ajh_bootstrap}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      AJH_MIGRATION_PASSWORD: ${AJH_MIGRATION_PASSWORD:?Set AJH_MIGRATION_PASSWORD in the root .env file}
+      AJH_RUNTIME_PASSWORD: ${AJH_RUNTIME_PASSWORD:?Set AJH_RUNTIME_PASSWORD in the root .env file}
     ports:
       - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s

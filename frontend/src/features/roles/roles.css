@@ -1,0 +1,32 @@
+.role-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.role-metrics>div{padding:18px 20px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.role-metrics strong,.role-metrics span{display:block}
+.role-metrics strong{font:600 25px 'Space Grotesk',sans-serif;color:var(--text)}
+.role-metrics span{font-size:11px;color:var(--muted);margin-top:4px}
+.role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.role-card h2{margin:0}
+.role-title-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin:18px 0 6px}
+.role-title-row h2{font-size:21px;line-height:1.25}
+.role-confidence{flex:none;color:#a9a7ff;font:11px 'DM Mono',monospace}
+.role-disclaimer{font-size:11px!important;margin:8px 0 22px}
+.role-section{border-top:1px solid var(--line);padding-top:17px;margin-top:17px}
+.role-section h3,.role-guidance h3{font:600 13px 'Space Grotesk',sans-serif;margin:0 0 9px}
+.role-section p{margin:0;white-space:pre-wrap}
+.role-terms{display:flex;flex-wrap:wrap;gap:7px;list-style:none;padding:0;margin:0}
+.role-terms li{border:1px solid var(--line);background:var(--surface2);border-radius:999px;padding:7px 10px;color:var(--muted);font-size:11px}
+.role-evidence{border-top:1px solid var(--line);margin-top:19px;padding-top:15px}
+.role-evidence summary{cursor:pointer;color:var(--text);font-size:12px;font-weight:600}
+.role-evidence summary span{color:var(--muted);font-weight:400}
+.role-evidence ul{list-style:none;padding:0;margin:12px 0 0}
+.role-evidence li{border-left:2px solid var(--primary);padding:1px 0 1px 13px;margin:13px 0}
+.role-evidence li p{margin:5px 0}
+.role-evidence li small{font-size:10px;color:#4adeb1}
+.role-empty{max-width:760px}
+.role-guidance{padding:15px;margin:18px 0;border:1px solid var(--line);border-radius:11px;background:var(--surface2)}
+.role-guidance p{margin:0 0 8px}
+.role-guidance li{color:var(--muted);font-size:12px;line-height:1.7;margin:8px 0}
+.role-guidance li a{color:#aaa7ff;text-decoration:underline}
+.role-authorization{max-width:680px}
+.workspace-notice{color:#4adeb1!important}
+.role-freshness{font-size:11px;margin-top:18px}
+@media(max-width:700px){.role-grid{grid-template-columns:1fr}.role-metrics{grid-template-columns:1fr}.role-metrics>div{display:flex;justify-content:space-between;align-items:center}.role-metrics span{margin:0;text-align:right}.role-title-row{display:block}.role-confidence{display:inline-block;margin-top:9px}}

@@ -35,5 +35,22 @@ def test_database_dependency_closes_session(monkeypatch: pytest.MonkeyPatch) -> 
     session.close.assert_called_once_with()
 
 
-def test_declarative_base_contains_only_the_initial_model_slice() -> None:
-    assert set(Base.metadata.tables) == {"user_account", "candidate_profile"}
+def test_declarative_base_contains_implemented_models() -> None:
+    assert set(Base.metadata.tables) == {
+        "user_account",
+        "candidate_profile",
+        "candidate_document",
+        "resume_parse_run",
+        "candidate_fact",
+        "fact_evidence",
+        "candidate_fact_review",
+        "role_suggestion",
+        "role_suggestion_evidence",
+        "workflow_run", "agent_run", "budget_setting", "budget_reservation",
+        "model_usage_record", "candidate_privacy_setting", "user_consent", "audit_log",
+        "job_source", "job", "job_source_listing", "job_listing_snapshot",
+        "discovery_query", "discovery_query_listing",
+        "job_listing_verification", "job_analysis", "job_match", "job_match_fact", "job_requirement_review",
+        "application", "application_snapshot", "application_approval",
+        "hunt_search_scope", "hunt_search_posting", "hunt_search_session",
+    }

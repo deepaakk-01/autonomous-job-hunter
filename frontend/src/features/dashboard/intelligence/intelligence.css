@@ -1,0 +1,115 @@
+.hero-visual.intelligence-hero {
+  display: grid;
+  grid-template-rows: minmax(240px, 1fr) auto;
+  place-items: stretch;
+  min-width: 0;
+  min-height: 420px;
+  height: auto;
+  margin: 0;
+  perspective: none;
+  overflow: visible;
+}
+
+.intelligence-stage {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--primary) 17%, transparent), transparent 64%);
+}
+
+.intelligence-canvas, .intelligence-static {
+  position: absolute;
+  inset: 0;
+}
+
+.intelligence-canvas { pointer-events: none; }
+
+.intelligence-static {
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+}
+
+.intelligence-static[data-visible="true"] { visibility: visible; }
+
+.intelligence-static i {
+  grid-area: 1 / 1;
+  width: min(72%, 285px);
+  aspect-ratio: 2.5;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--primary) 52%, transparent);
+  transform: rotate(-28deg);
+}
+
+.intelligence-static i:nth-child(2) {
+  transform: rotate(38deg);
+  border-color: color-mix(in srgb, var(--cyan) 38%, transparent);
+}
+
+.intelligence-static i:nth-child(3) {
+  transform: none;
+  width: 125px;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, var(--primary), color-mix(in srgb, var(--primary) 60%, transparent) 17%, transparent 57%);
+}
+
+.intelligence-controls {
+  position: relative;
+  text-align: center;
+  padding: 0 4px;
+}
+
+.intelligence-caption {
+  margin: 0 0 12px;
+  color: var(--text);
+  font: 500 11px 'DM Mono', monospace;
+}
+
+.intelligence-caption span {
+  margin-inline-start: 8px;
+  color: var(--muted);
+}
+
+.intelligence-agents {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.intelligence-agents button {
+  min-height: 36px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.intelligence-agents button:hover,
+.intelligence-agents button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+}
+
+.intelligence-description {
+  min-height: 3.4em;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.intelligence-description strong {
+  color: var(--text);
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .hero-visual.intelligence-hero {
+    grid-template-rows: minmax(154px, 1fr) auto;
+    min-height: 320px;
+  }
+
+  .intelligence-agents button { min-height: 44px; }
+}

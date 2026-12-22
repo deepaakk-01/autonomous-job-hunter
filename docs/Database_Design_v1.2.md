@@ -35,13 +35,13 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | Column           | PostgreSQL type | Null / key / default                                                |
 | ---------------- | --------------- | ------------------------------------------------------------------- |
 | `user_id`        | UUID            | NN, PK, `gen_random_uuid()`                                         |
-| `email`          | VARCHAR(320)    | NN, logical unique key; normalize to lowercase before write         |
+| `email`          | VARCHAR(320)    | NN, unique key; trim and lowercase the complete address at registration and login |
 | `password_hash`  | VARCHAR(255)    | NN; store a password-hashing algorithm output only, never plaintext |
-| `account_status` | VARCHAR(32)     | NN; D: vocabulary unresolved; no closed-value CHECK                 |
+| `account_status` | VARCHAR(32)     | NN; initial registration value `active` approved; later lifecycle vocabulary unresolved; no closed-value CHECK |
 | `created_at`     | TIMESTAMPTZ     | NN, `now()`                                                         |
 | `updated_at`     | TIMESTAMPTZ     | NN, `now()`                                                         |
 
-**Unique:** ERD requires unique email; case-insensitive `lower(email)` uniqueness is C (pending technical choice), not an approved equivalence rule. **Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** PK; the selected unique-email implementation. The profile FK and UNIQUE enforce at most one profile per account; they cannot enforce the account's reverse participation.
+**Unique:** ERD requires unique email. The approved application normalizer trims surrounding whitespace and lowercases the complete address before registration and login; the existing exact UNIQUE constraint applies to that normalized value. No `lower(email)` expression index is added. **Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** PK and exact unique email. The profile FK and UNIQUE enforce at most one profile per account; they cannot enforce the account's reverse participation.
 
 #### `candidate_profile`
 
@@ -52,7 +52,7 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `country_code`    | CHAR(2)         | NULL; C ISO 3166-1 alpha-2 format recommendation — **NOT APPROVED — DO NOT MIGRATE** check |
 | `linkedin_url`    | TEXT            | NULL                                                                                       |
 | `github_url`      | TEXT            | NULL                                                                                       |
-| `profile_version` | INTEGER         | NN, default `1`                                                                            |
+| `profile_version` | INTEGER         | NN; registration supplies `1`; see the Phase 2B advancement rules                                                                                |
 | `created_at`      | TIMESTAMPTZ     | NN, `now()`                                                                                |
 | `updated_at`      | TIMESTAMPTZ     | NN, `now()`                                                                                |
 
@@ -69,7 +69,7 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `storage_key`        | TEXT            | NN, UQ; opaque controlled-storage locator                          |
 | `file_hash`          | TEXT            | NN; C: SHA-256/64 lowercase hex is an unapproved recommendation    |
 | `mime_type`          | VARCHAR(127)    | NULL                                                               |
-| `document_status`    | VARCHAR(32)     | NN; D: vocabulary unresolved; no closed-value CHECK                |
+| `document_status`    | VARCHAR(32)     | NN; D: initial master upload status `uploaded`; remaining vocabulary open; no closed-value CHECK                |
 | `is_current_master`  | BOOLEAN         | NN, default `false`                                                |
 | `is_immutable`       | BOOLEAN         | NN, default `false`; set explicitly for master resume              |
 | `created_at`         | TIMESTAMPTZ     | NN, `now()`                                                        |
@@ -192,14 +192,14 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `candidate_id`             | UUID            | NN, FK → `candidate_profile.candidate_id`                                                 |
 | `based_on_profile_version` | INTEGER         | NN                                                                                        |
 | `role_title`               | VARCHAR(255)    | NN                                                                                        |
-| `suggested_search_terms`   | JSONB           | NN; E JSON array shape recommendation withdrawn — **NOT APPROVED — DO NOT MIGRATE** check |
+| `suggested_search_terms`   | JSONB           | NN; Phase 2B approves a bounded, nonempty, deduplicated array of strings                    |
 | `reasoning`                | TEXT            | NN                                                                                        |
-| `confidence`               | NUMERIC(5,4)    | NN; C precision recommendation; E range 0–1 withdrawn — **NOT APPROVED — DO NOT MIGRATE** |
-| `status`                   | VARCHAR(32)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE**                              |
+| `confidence`               | NUMERIC(5,4)    | NN; Phase 2B approves 0–1 for heuristic relevance. This is not an employment or eligibility probability. |
+| `status`                   | VARCHAR(32)     | NN; initial `suggested`; additional lifecycle values remain open                           |
 | `created_at`               | TIMESTAMPTZ     | NN, `now()`                                                                               |
 | `updated_at`               | TIMESTAMPTZ     | NN, `now()`                                                                               |
 
-**Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** PK; `(candidate_id, based_on_profile_version, status)`; `(candidate_id, created_at DESC)`.
+**Checks:** Confidence is between 0 and 1. Search terms use one to six distinct nonblank strings, each up to 160 characters after whitespace normalization. **Indexes:** PK; `(candidate_id, based_on_profile_version, status)`; `(candidate_id, created_at DESC)`.
 
 #### `role_suggestion_evidence`
 
@@ -220,8 +220,8 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `source_id`     | UUID            | NN, PK, `gen_random_uuid()`                                  |
 | `source_key`    | VARCHAR(128)    | NN, UQ                                                       |
 | `source_name`   | VARCHAR(255)    | NN                                                           |
-| `source_type`   | VARCHAR(32)     | NN; D: value catalog unresolved                              |
-| `access_method` | VARCHAR(32)     | NN; D: value catalog unresolved                              |
+| `source_type`   | VARCHAR(32)     | NN; Phase 3B approves `company_careers`                       |
+| `access_method` | VARCHAR(32)     | NN; Phase 3B approves `public_api`                            |
 | `terms_url`     | TEXT            | NULL                                                         |
 | `is_enabled`    | BOOLEAN         | NN, default `true` (C; not an ERD-approved business default) |
 | `created_at`    | TIMESTAMPTZ     | NN, `now()`                                                  |
@@ -252,7 +252,7 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `source_id`       | UUID            | NN, FK → `job_source.source_id`                              |
 | `role_id`         | UUID            | NULL, FK → `role_suggestion.role_id`                         |
 | `search_query`    | TEXT            | NN                                                           |
-| `status`          | VARCHAR(32)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE** |
+| `status`          | VARCHAR(32)     | NN; Phase 3B approves `pending`, `completed`, `partial`, `failed`, `interrupted` |
 | `result_count`    | INTEGER         | NN, default `0`                                              |
 | `executed_at`     | TIMESTAMPTZ     | NULL until execution                                         |
 | `error_code`      | VARCHAR(128)    | NULL                                                         |
@@ -274,7 +274,7 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `work_mode`       | VARCHAR(16)     | NULL; C: candidate_location_preference values are not expressly defined as the JOB catalog |
 | `employment_type` | VARCHAR(32)     | NULL; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE**                             |
 | `seniority`       | VARCHAR(32)     | NULL; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE**                             |
-| `listing_status`  | VARCHAR(32)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE**                               |
+| `listing_status`  | VARCHAR(32)     | NN; Phase 3B approves `uncertain`, `verified_open`, `unavailable`                          |
 | `posted_at`       | TIMESTAMPTZ     | NULL                                                                                       |
 | `deadline_at`     | TIMESTAMPTZ     | NULL                                                                                       |
 | `created_at`      | TIMESTAMPTZ     | NN, `now()`                                                                                |
@@ -289,7 +289,7 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `listing_id`         | UUID            | NN, PK, `gen_random_uuid()`                                                                                        |
 | `job_id`             | UUID            | NN, FK → `job.job_id`                                                                                              |
 | `source_id`          | UUID            | NN, FK → `job_source.source_id`                                                                                    |
-| `query_id`           | UUID            | NULL, FK → `discovery_query.query_id`                                                                              |
+| `query_id`           | UUID            | NULL, immutable first-discovery reference via same-source composite FK                                           |
 | `external_job_id`    | VARCHAR(255)    | NULL                                                                                                               |
 | `source_url`         | TEXT            | NN                                                                                                                 |
 | `source_description` | TEXT            | NULL                                                                                                               |
@@ -313,21 +313,73 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 
 **Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** PK; `(listing_id, observed_at DESC)`; `(content_hash)`.
 
+#### `discovery_query_listing` (Phase 3B)
+
+| Column | PostgreSQL type | Null / key / default |
+| --- | --- | --- |
+| `query_id` | UUID | NN, PK part, no default |
+| `listing_id` | UUID | NN, PK part, no default |
+| `source_id` | UUID | NN, no default |
+| `listing_snapshot_id` | UUID | NN, no default |
+
+**FKs, ON DELETE RESTRICT:** `(query_id, source_id)` to `discovery_query`,
+`(listing_id, source_id)` to `job_source_listing`, and
+`(listing_id, listing_snapshot_id)` to `job_listing_snapshot`. Each target
+tuple has a matching unique constraint. The PK prevents duplicate
+observations within a source query. Index `listing_id` for reverse lookup.
+
 #### `job_analysis`
 
 | Column             | PostgreSQL type | Null / key / default                                         |
 | ------------------ | --------------- | ------------------------------------------------------------ |
 | `analysis_id`      | UUID            | NN, PK, `gen_random_uuid()`                                  |
 | `job_id`           | UUID            | NN, FK → `job.job_id`                                        |
+| `listing_snapshot_id` | UUID         | NN, FK → `job_listing_snapshot.listing_snapshot_id`          |
 | `analysis_version` | INTEGER         | NN                                                           |
+| `analysis_configuration` | JSONB     | NN, extraction schema, prompt and route configuration        |
+| `configuration_hash` | TEXT          | NN, SHA-256 of the analysis configuration                    |
 | `requirements`     | JSONB           | NN                                                           |
-| `eligibility`      | JSONB           | NN                                                           |
-| `analysis_status`  | VARCHAR(32)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE** |
+| `eligibility`      | JSONB           | NN, public mandatory evidence references                    |
+| `analysis_status`  | VARCHAR(32)     | NN, `completed` for published Phase 3D.1 analyses            |
 | `model_provider`   | VARCHAR(128)    | NULL until known                                             |
 | `model_name`       | VARCHAR(128)    | NULL until known                                             |
 | `analyzed_at`      | TIMESTAMPTZ     | NN, `now()`                                                  |
 
-**Unique:** `(job_id, analysis_version)`. **Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** PK; unique job/version; `(job_id, analyzed_at DESC)`; `(analysis_status, analyzed_at)`.
+**Unique:** `(job_id, analysis_version)`, `(listing_snapshot_id, configuration_hash)`. Both FKs restrict delete. The scoped writer checks that the snapshot belongs to the supplied job. **Checks:** Positive version and `completed` for published rows. **Indexes:** PK, both unique keys, `(job_id, analyzed_at DESC)`, `(analysis_status, analyzed_at)`.
+
+#### `job_listing_verification` (Phase 3D.1)
+
+| Column | PostgreSQL type | Null / key / default |
+| --- | --- | --- |
+| `verification_id` | UUID | NN, PK, `gen_random_uuid()` |
+| `listing_id` | UUID | NN, no default |
+| `listing_snapshot_id` | UUID | NN, no default |
+| `checked_at` | TIMESTAMPTZ | NN, no default |
+| `outcome` | VARCHAR(32) | NN, `verified_open`, `unavailable` or `uncertain` |
+| `evidence` | JSONB | NN, object up to 8192 bytes |
+
+The composite `(listing_id, listing_snapshot_id)` FK targets
+`job_listing_snapshot` with `ON DELETE RESTRICT`. Index `(listing_id,
+checked_at DESC, verification_id DESC)`. Separate checks may refer to the
+same snapshot. The scoped function requires candidate discovery ownership.
+
+#### `job_requirement_review` (approved Phase 6A.4)
+
+| Column | PostgreSQL type | Null / key / default |
+| --- | --- | --- |
+| `review_id` | UUID | NN, PK, `gen_random_uuid()` |
+| `candidate_id` | UUID | NN, FK → `candidate_profile.candidate_id` |
+| `job_id` | UUID | NN, FK → `job.job_id` |
+| `listing_snapshot_id` | UUID | NN, FK → `job_listing_snapshot.listing_snapshot_id` |
+| `configuration_hash` | TEXT | NN, lowercase 64-character SHA-256 |
+| `review_version` | INTEGER | NN, positive version allocated per candidate and job |
+| `reviewed_by_user_id` | UUID | NN, FK → `user_account.user_id`, authenticated owner |
+| `reviewed_at` | TIMESTAMPTZ | NN, `statement_timestamp()`, last write or finalization |
+| `review_status` | VARCHAR(16) | NN, `draft` or `validated` |
+| `review_evidence` | JSONB | NN, source decisions, retained baseline, validated groups, coverage, unresolved IDs, complete-listing attestation and exact validation configuration |
+| `edit_version` | INTEGER | NN, positive, default 1, incremented for optimistic concurrency |
+
+All FKs restrict deletion. Unique `(candidate_id, job_id, review_version)` and `(candidate_id, job_id, review_id)`; partial unique `(candidate_id, job_id, listing_snapshot_id, configuration_hash)` for drafts. The scoped writer serializes version allocation on the candidate and checks current snapshot, job, owner and expected edit version. A trigger guards ownership, immutable identity and the draft transition. Validated rows and their evidence are immutable. Application validation reruns against the saved text, including coverage and retained ambiguity. Runtime table access is denied, with scoped access through database functions.
 
 #### `job_match`
 
@@ -336,18 +388,19 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | `match_id`                     | UUID            | NN, PK, `gen_random_uuid()`                                                                 |
 | `candidate_id`                 | UUID            | NN, FK → `candidate_profile.candidate_id`                                                   |
 | `job_id`                       | UUID            | NN, FK → `job.job_id`                                                                       |
-| `analysis_id`                  | UUID            | NN, FK → `job_analysis.analysis_id`                                                         |
+| `analysis_id`                  | UUID            | NULL for reviewed matches, composite FK with `job_id` to `job_analysis`                    |
+| `review_id`                    | UUID            | NULL for automatic matches, composite FK with `candidate_id`, `job_id` to `job_requirement_review` |
 | `profile_version`              | INTEGER         | NN; C storage recommendation; no positive-range CHECK approved                              |
 | `candidate_fact_snapshot_hash` | TEXT            | NN; lowercase SHA-256 assumption                                                            |
-| `match_score`                  | NUMERIC(5,2)    | NN; C precision recommendation; D scale unresolved; **NOT APPROVED — DO NOT MIGRATE** range |
-| `eligibility_status`           | VARCHAR(32)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE**                                |
+| `match_score`                  | NUMERIC(5,2)    | NN; 0.00–100.00; D-20 resolved for policy v1.0 |
+| `eligibility_status`           | VARCHAR(32)     | NN; Phase 5B catalog: `eligible`, `ineligible`, `unknown`                                |
 | `score_breakdown`              | JSONB           | NN                                                                                          |
 | `matched_skills`               | JSONB           | NN                                                                                          |
 | `missing_skills`               | JSONB           | NN                                                                                          |
 | `match_reasons`                | JSONB           | NN                                                                                          |
 | `evaluated_at`                 | TIMESTAMPTZ     | NN, `now()`                                                                                 |
 
-**Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** PK; `(candidate_id, match_score DESC, evaluated_at DESC)`; `(candidate_id, job_id, evaluated_at DESC)`; `(analysis_id)`; hash index is not recommended without demonstrated query need.
+**Checks:** Exactly one analysis reference; reviewed insert must reference a validated review of the current snapshot. Both analysis FKs restrict deletion. **Indexes:** Existing automatic assessment identity and indexes remain. Reviewed identity uses the same candidate, job, profile, confirmed fact hash, scoring policy, UTC evaluation day and role-evidence hash with `review_id`. A partial reverse index supports review-based references.
 
 #### `job_match_fact`
 
@@ -355,7 +408,7 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | ----------------- | --------------- | ------------------------------------------------------------ |
 | `match_id`        | UUID            | NN, PK part, FK → `job_match.match_id`                       |
 | `fact_id`         | UUID            | NN, PK part, FK → `candidate_fact.fact_id`                   |
-| `relation_type`   | VARCHAR(32)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE** |
+| `relation_type`   | VARCHAR(35)     | NN; Phase 5B evidence-relation catalog (see below)          |
 | `evidence_detail` | JSONB           | NN, default `{}`                                             |
 
 **Primary key:** `(match_id, fact_id)`. **Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** composite PK; `(fact_id, match_id)` reverse lookup.
@@ -539,12 +592,13 @@ Notation: `NN` means recommended `NOT NULL`; `NULL` means recommended nullable; 
 | ----------------- | --------------- | ------------------------------------------------------------ |
 | `workflow_run_id` | UUID            | NN, PK, `gen_random_uuid()`                                  |
 | `candidate_id`    | UUID            | NN, FK → `candidate_profile.candidate_id`                    |
-| `workflow_type`   | VARCHAR(64)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE** |
-| `status`          | VARCHAR(24)     | NN; D catalog unresolved — **NOT APPROVED — DO NOT MIGRATE** |
+| `workflow_type`   | VARCHAR(64)     | NN; see Phase 2C; Phase 3B adds `job_discovery` |
+| `status`          | VARCHAR(24)     | NN; see scoped Phase 2C and Phase 3B outcomes |
 | `started_at`      | TIMESTAMPTZ     | NN, `now()`                                                  |
 | `completed_at`    | TIMESTAMPTZ     | NULL                                                         |
 | `error_code`      | VARCHAR(128)    | NULL                                                         |
 | `error_message`   | TEXT            | NULL; redact sensitive payloads                              |
+| `discovery_context` | JSONB           | Required only for `job_discovery`; NULL for other workflows; no default |
 
 **Checks:** See section 13; only rules listed there as active A or B may be implemented. **Indexes:** PK; `(candidate_id, started_at DESC)`; `(status, started_at)`; `(workflow_type, status)`.
 
@@ -849,7 +903,7 @@ No migration is included in this design task. When implementation is approved, c
 3. **Documents and fact history:** `candidate_document` (including self-FK after base table), `resume_parse_run`, `candidate_fact` (self-FK), `fact_evidence`, `candidate_fact_review`, then `candidate_preference`, `candidate_work_authorization`, `candidate_location_preference`.
 4. **Source/role catalogs:** `job_source`, `candidate_source_setting`, `role_suggestion`, then `role_suggestion_evidence`.
 5. **Workflow root:** `workflow_run`; then `agent_run`, `workflow_checkpoint`, and `agent_activity_event`. This makes `discovery_query`’s optional workflow FK available.
-6. **Discovery and canonical jobs:** `discovery_query`, `job`, `job_source_listing`, `job_listing_snapshot`, `job_analysis`, then `job_match` and `job_match_fact`.
+6. **Discovery and canonical jobs:** `discovery_query`, `job`, `job_source_listing`, `job_listing_snapshot`, `job_analysis`, then `job_match` and `job_match_fact`. Phase 6A.4 adds `job_requirement_review` and extends `job_match` after the existing matching migration.
 7. **Application preparation:** `application`, `application_duplicate_check`, `application_document`, `application_answer`, `application_snapshot`.
 8. **Approval and safe delivery:** `approval_batch`, `application_approval` (after snapshots; add composite same-application FK), `submission_attempt` (after approval; composite same-application FK), `application_status_event`, `status_evidence`, `follow_up_message`, `follow_up_approval` (after message hash key).
 9. **Budget and usage:** `budget_setting`, `budget_reservation` (after workflow), `model_usage_record` (after workflow and agent runs).
@@ -877,7 +931,7 @@ Create tables before their indexes/constraints when a dependency spans revisions
 This section separates source-backed behavior from implementation choices. All classification and open decisions are itemized in sections 13–15.
 
 - **Source requirements:** one account per candidate profile; immutable current master with previous masters retained; fact status `pending`/`confirmed`/`rejected` and review action `confirm`/`correct`/`reject`; preserve source listing distinctions `reliable`/`invalid`/`expired`/`fake`/`uncertain`; approved application lifecycle statuses; strict unique candidate/job pair; snapshot-bound approvals and invalidation after material changes; human approval before every external submission/follow-up; uncertain submissions block blind retries; user-controlled privacy, retention and automation permissions; history for consent, approvals, statuses and audit; atomic candidate-level budget cap.
-- **Physical recommendations, not source requirements:** UUID server defaults; `now()` timestamps; string lengths; monetary/score precision; SHA-256 representation; case-insensitive email uniqueness; country/currency format checks; `ON DELETE RESTRICT`; indexes; and nullability where the ERD is silent. Each is classified in section 13 or section 14.
+- **Physical recommendations, not source requirements:** UUID server defaults; `now()` timestamps; string lengths; monetary/score precision; SHA-256 representation; country/currency format checks; `ON DELETE RESTRICT`; indexes; and nullability where the ERD is silent. Email normalization is resolved in D-06; exact uniqueness applies to the normalized stored address. Each remaining recommendation is classified in section 13 or section 14.
 - **Schema boundaries:** document bytes stay in controlled external storage; `audit_log.entity_id` is polymorphic and not a normal FK; no embedding column or dimension is selected.
 - **No product additions:** no new entity, attribute, relationship, status, delivery channel, retry entity, or excluded V1 agent is introduced.
 
@@ -917,7 +971,7 @@ Only rules explicitly listed as active A/B below are migration-ready. All other 
 | B-09 | `automation_permission.permission_version`                                                                                                                                                                                            | Positive version; UNIQUE `(candidate_id,permission_type,permission_scope,permission_version)`.                                                                                                                                             | B — version identity; state lifecycle remains open.                              |
 | B-10 | `user_consent.accepted_at/revoked_at`                                                                                                                                                                                                 | If revoked, timestamp not earlier than acceptance.                                                                                                                                                                                         | B — temporal integrity.                                                          |
 
-No other CHECK is migration-ready. Nonnegative costs/amounts; email, hash, country or currency patterns; JSON shapes; role/profile/analysis version checks; score/confidence ranges; notification read-time equivalence; approval invalidation pairing; and closed operational-state lists remain pending or withdrawn in section 14.
+Beyond the scoped Phase 2B role confidence and search-term checks, no other CHECK is migration-ready. Nonnegative costs/amounts; email, hash, country or currency patterns; other JSON shapes; role/profile/analysis version checks; other score/confidence ranges; notification read-time equivalence; approval invalidation pairing; and closed operational-state lists remain pending or withdrawn in section 14.
 
 ## 14. Complete table-by-table rules and vocabulary audit
 
@@ -935,7 +989,7 @@ This register classifies every table-level CHECK clause, inline `CHECK in` decla
 | `candidate_preference`          | Candidate FK.                                                                                                                                                                     | Partial UNIQUE active/type C/D; `is_active` lifecycle/default C.                                                                                                                                             |
 | `candidate_work_authorization`  | Candidate FK.                                                                                                                                                                     | Validity-date ordering C-01 pending semantic confirmation; country format C; status/evidence/verifier policy D.                                                                                              |     |
 | `candidate_location_preference` | Known scope-country NULL rule A.                                                                                                                                                  | Scope list is minimum; closed scope/work-mode checks, country pattern, `priority >= 0` E/C.                                                                                                                  |
-| `role_suggestion`               | Candidate FK.                                                                                                                                                                     | Version positivity C; confidence 0–1 E; JSON-array shape E; status catalog D.                                                                                                                                |
+| `role_suggestion`               | Candidate FK; Phase 2B approves 0–1 confidence, bounded JSONB search phrases and initial `suggested`. Current profile version determines freshness.                                 | Version positivity C; any later status catalog D.                                                                                                                                                             |
 | `role_suggestion_evidence`      | Composite PK, direct FKs; trigger compares candidate ownership.                                                                                                                   | Service-only ownership check insufficient.                                                                                                                                                                   |
 | `job_source`                    | UNIQUE `source_key` (ERD UK).                                                                                                                                                     | Nonempty key/name C; source/access catalogs D or engineering decision; global `is_enabled=true` default C.                                                                                                   |
 | `candidate_source_setting`      | UNIQUE candidate/source.                                                                                                                                                          | Permission JSON shape E; `{}` default C; disabled default B safe recommendation, not ERD default.                                                                                                            |
@@ -943,9 +997,10 @@ This register classifies every table-level CHECK clause, inline `CHECK in` decla
 | `job`                           | UNIQUE `canonical_key` (ERD UK).                                                                                                                                                  | Country/work-mode formats C; employment/seniority/listing catalogs D; deadline order C; canonicalization D/engineering.                                                                                      |
 | `job_source_listing`            | External-ID uniqueness where present (A; partial UNIQUE is a recommendation); same-source query composite FK; seen-time order B; preserve all five ERD/PRD source distinctions A. | Closed source-status list not established; URL UNIQUE requires normalization decision; hash format C.                                                                                                        |
 | `job_listing_snapshot`          | Listing FK; immutable history per ERD/PRD.                                                                                                                                        | Hash pattern C; observed-metadata object check E.                                                                                                                                                            |
-| `job_analysis`                  | UNIQUE job/version; positive analysis version B.                                                                                                                                  | Status catalog D/engineering; JSON shape checks E.                                                                                                                                                           |
-| `job_match`                     | Candidate/job FKs; composite job-analysis ownership FK.                                                                                                                           | Score scale/range D; eligibility vocabulary D; JSON shape checks E; hash pattern C; positive `profile_version` is C and not approved.                                                                        |
-| `job_match_fact`                | Composite PK, direct FKs; same-candidate trigger.                                                                                                                                 | JSON object check E; relation-type catalog D/engineering.                                                                                                                                                    |
+| `job_analysis`                  | UNIQUE job/version and snapshot/configuration; positive version; published `completed` status scoped to Phase 3D.1. | Additional statuses and general JSON shape checks remain open. |
+| `job_requirement_review`        | Candidate, reviewer, job and snapshot FKs; version and draft uniqueness; immutable validated history. | Phase 6A.4 approves the draft and validated states, evidence structure and edit-version checks. |
+| `job_match`                     | Candidate/job FKs; composite automatic and reviewed analysis FKs; exactly one basis. | Phase 5B score, eligibility and evidence checks. Phase 6A.4 adds unique reviewed assessment identity and current snapshot validation. No positive profile-version check. |
+| `job_match_fact`                | Composite PK, direct FKs; same-candidate trigger.                                                                                                                                 | Phase 5B evidence-relation catalog and append-only candidate evidence links.                                                                                                                                                    |
 | `application`                   | UNIQUE candidate/job pair A; exact external lifecycle A; NULL before evidence.                                                                                                    | Preparation tokens are not a closed vocabulary; duplicate statuses are “at least”; application method unresolved. No closed duplicate CHECK.                                                                 |
 | `application_duplicate_check`   | Parent FK; required known states A but non-exhaustive; resolution time ordering B.                                                                                                | Check-method catalog D/engineering; evidence-object check E.                                                                                                                                                 |
 | `application_document`          | Application/document FKs; ownership trigger.                                                                                                                                      | Triple UNIQUE and purpose catalog C/D.                                                                                                                                                                       |
@@ -986,14 +1041,15 @@ No database default is an ERD requirement. Classify every v1.1 default as follow
 | `gen_random_uuid()`                              | C                                 | Safe server-generated identifier recommendation; choose at DDL review. Composite-key tables get no synthetic ID. |
 | `now()` for created/started/accepted             | C                                 | Use only when insert time is event time; supply actual observed time otherwise.                                  |
 | `now()` for `updated_at`                         | C                                 | Select service updates or trigger; insert default alone does not maintain it.                                    |
-| Profile version 1; retry/token/result counters 0 | C/B                               | Confirm zero means initial/none; never infer completion.                                                         |
+| Initial `candidate_profile.profile_version` 1 | Resolved by explicit approval  | Use `profile_version=1` when registering the initial candidate profile.                                           |
+| Retry/token/result counters 0                 | C/B                               | Confirm zero means initial/none; never infer completion.                                                         |
 | `is_current_master=false`, `is_immutable=false`  | B safe initial state              | Master creation explicitly sets required values in one transaction.                                              |
 | Candidate source setting disabled                | B safe fail-closed recommendation | Aligns with permission-aware access; still a physical default, not ERD default.                                  |
 | Global source enabled; preference active         | C                                 | Confirm source and preference lifecycle before using these defaults.                                             |
 | Empty JSON objects; notification unread          | C                                 | Only use after payload and read-state semantics are settled; no approved JSON shape.                             |
 | All other fields                                 | None                              | Writer supplies value or uses NULL only where lifecycle allows.                                                  |
 
-SHA-256/64 hex, case-insensitive email, ISO country/currency patterns and JSON object/array checks are not active format constraints. `CHAR(2)`/`CHAR(3)` width alone does not validate ISO codes. Fixed precision and widths remain physical sizing decisions, not business ranges.
+SHA-256/64 hex, database-level case-insensitive email equivalence, ISO country/currency patterns and JSON object/array checks are not active format constraints. Email is trimmed and lowercased by the application before registration and login; exact database uniqueness remains unchanged. `CHAR(2)`/`CHAR(3)` width alone does not validate ISO codes. Fixed precision and widths remain physical sizing decisions, not business ranges.
 
 ### 14.3 Status and enum-like field inventory
 
@@ -1005,7 +1061,7 @@ Every status or catalog-like column is listed here; “not exhaustive” means t
 | A — required values, non-exhaustive                        | `candidate_document.document_type`: at minimum `master_resume`, `tailored_resume`, `cover_letter`, `other`; `candidate_location_preference.scope`: at least `specific_country`, `worldwide_remote`; `candidate_location_preference.work_mode`: `onsite`, `hybrid`, `remote`; `job_source_listing.source_status`: distinguish `reliable`, `invalid`, `expired`, `fake`, `uncertain`; `application.duplicate_check_status` and `application_duplicate_check.check_status`: at least `pending`, `clear`, `confirmed_duplicate`, `uncertain`; `submission_attempt.attempt_status`: includes `success`, `failed`, `uncertain`, `manual_handoff`. These are not closed CHECK sets.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | A — required semantic stages, storage tokens unresolved    | `application.preparation_status`: stages include draft/preparing, ready for approval, approved, submitting, submission uncertain, manual handoff and completed. Use distinct internal state; no employer status is invented.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | A — required distinction, storage tokens unresolved        | `candidate_work_authorization.verification_status`: distinguish candidate-declared from verified information; exact vocabulary/evidence policy is not supplied.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| D — unresolved product/operational catalogs                | `user_account.account_status`; `candidate_document.document_status`; `resume_parse_run.status`; `role_suggestion.status`; `job_source.source_type/access_method`; `discovery_query.status`; `job.work_mode/employment_type/seniority/listing_status`; `job_analysis.analysis_status`; `job_match.eligibility_status`; `job_match_fact.relation_type`; `application.application_method`; `application_duplicate_check.check_method`; `application_document.purpose`; `application_answer.clarification_status`; `approval_batch.batch_status`; `application_approval.decision`; `application_status_event.event_source`; `status_evidence.evidence_type`; `follow_up_message.sending_status`; `follow_up_approval.decision`; `workflow_run.workflow_type/status`; `agent_run.agent_name/status`; `agent_activity_event.event_type`; `budget_setting.reset_period`; `budget_reservation.reservation_status`; `notification.notification_type`; `automation_permission.permission_type/permission_scope`; `user_consent.consent_type`; `audit_log.action_type`. None has a closed approved value set unless separately identified above. |
+| D — unresolved product/operational catalogs                | `user_account.account_status` (initial registration value `active` is approved; any later lifecycle vocabulary remains unresolved); `candidate_document.document_status`; `resume_parse_run.status`; `role_suggestion.status`; `job_source.source_type/access_method`; `discovery_query.status`; `job.work_mode/employment_type/seniority/listing_status`; `job_analysis.analysis_status`; `application.application_method`; `application_duplicate_check.check_method`; `application_document.purpose`; `application_answer.clarification_status`; `approval_batch.batch_status`; `application_approval.decision`; `application_status_event.event_source`; `status_evidence.evidence_type`; `follow_up_message.sending_status`; `follow_up_approval.decision`; `workflow_run.workflow_type/status`; `agent_run.agent_name/status`; `agent_activity_event.event_type`; `budget_setting.reset_period`; `budget_reservation.reservation_status`; `notification.notification_type`; `automation_permission.permission_type/permission_scope`; `user_consent.consent_type`; `audit_log.action_type`. None has a closed approved value set unless separately identified above. |
 | C/D — unconstrained string semantics, not an approved enum | `candidate_preference.preference_type`; `candidate_work_authorization.authorization_type`; `job_source.source_key`; `application_answer.question_key`; `user_consent.policy_version`; `audit_log.entity_type`. Define validation only where a feature requires it; `entity_type` must not become a polymorphic FK.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 Every table field marked D or C above is a plain string catalog/semantic decision, not an active CHECK. Product status values and internal runtime-state values are not interchangeable.
@@ -1018,15 +1074,15 @@ This is the only open-decision register. Product/legal decisions are distinguish
 | ---- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | D-01 | Account/profile/master / §§5,17 | How ERD total participation and “exactly one current master” apply during sign-in→upload onboarding. Partial UNIQUE only enforces at most one. | Allow incomplete onboarding rows; enforce one master at onboarding completion. Recommended: service completion invariant plus atomic master insert/replacement; no every-commit at-least-one trigger. | Product if an alternate persisted lifecycle is intended; record engineering choice.           | Do not block sign-in before upload or claim partial UNIQUE means at least one. At-least-one trigger blocked. |
 | D-02 | All attributes / §3             | Nullability for non-key attributes is unspecified by ERD; choices affect pre-workflow and lifecycle rows.                                      | Keep per-column NN/NULL as schema proposal, review against every lifecycle before DDL.                                                                                                                | Schema owner, not product unless behavior changes.                                            | DDL for unresolved fields blocked; preserve optional relationships.                                          |
-| D-03 | Catalogs / §§3,14               | Final values for all unspecified status/type/method/action/source/permission catalogs listed in §14.                                           | VARCHAR now; preserve source-required values; define catalog at feature design; no enums or guessed checks.                                                                                           | Product owner for user-visible/business catalogs; engineering owner for operational catalogs. | No v1.1 proposed catalog/check may migrate.                                                                  |
+| D-03 | Catalogs / §§3,14               | Final values for all unspecified status/type/method/action/source/permission catalogs listed in §14; initial account status is separately resolved as `active`. | VARCHAR now; preserve approved initial value; define remaining catalogs at feature design; no enums or guessed checks.                                                                                 | Product owner for user-visible/business catalogs; engineering owner for operational catalogs. | Initial account status remains `active`. A successfully persisted master resume, including a replacement, receives server-assigned `uploaded`: bytes and row persisted only. Parsing, extraction and verification are separate. Preserve the previous row, bytes and status; only clear its current flag. Remaining lifecycle values stay open. Phase 3B resolves the discovery catalogs below; other catalogs remain open. |
 | D-04 | `document_type`                 | ERD lists minimum values, not an exhaustive set; whether V1 needs more types.                                                                  | Keep four source-listed values and extensible VARCHAR.                                                                                                                                                | Only if adding a product document type.                                                       | No closed four-value check or invented type.                                                                 |
 | D-05 | Location and job work modes     | Location scope says “at least”; job work-mode catalog isn't specified by ERD.                                                                  | Preserve stated values; decide extensions when discovery/matching requires them.                                                                                                                      | Product owner for new candidate-facing behavior.                                              | No closed scope or job-mode check.                                                                           |
-| D-06 | `user_account.email`            | Unique email is approved; case folding/lowercase identity is not.                                                                              | Exact UNIQUE or unique `lower(email)` expression.                                                                                                                                                     | Security/auth engineering choice.                                                             | Do not silently normalize or case-fold.                                                                      |
-| D-07 | Hash fields                     | Algorithm, canonical bytes, encoding and version for file/listing/content/snapshot/fact hashes.                                                | Choose digest and byte canonicalization in implementation; SHA-256 only a proposal.                                                                                                                   | Security engineering.                                                                         | No active hash-pattern check or algorithm semantics.                                                         |
+| D-06 | `user_account.email`            | Resolved by explicit approval: trim surrounding whitespace and lowercase the complete email address for registration and login.                | Normalize identically before registration persistence and login lookup; retain the exact UNIQUE constraint on the normalized stored value.                                                            | Resolved by explicit user approval.                                                            | Resolved; no expression index or additional schema change.                                                   |
+| D-07 | Hash fields                     | Algorithm, canonical bytes, encoding and version for file/listing/content/snapshot/fact hashes.                                                | Choose digest and byte canonicalization in implementation; SHA-256 only a proposal.                                                                                                                   | Security engineering.                                                                         | No active hash-pattern check or algorithm semantics. Phase 3B snapshot hashing is approved in §19. |
 | D-08 | Candidate facts                 | Whether user-authored facts without parse provenance are supported. Current ERD makes parse_run_id required.                                   | Keep parse provenance; corrections create new fact tied to original parse run and supersession/review history.                                                                                        | Product approval + ERD revision only if independent facts are desired.                        | Do not nullable-ize parse_run_id or add a provenance field.                                                  |
 | D-09 | Fact review before/after        | Whether correction before/after JSON values must be mandatory.                                                                                 | Keep existing nullability; capture when available.                                                                                                                                                    | Product if mandatory capture is required.                                                     | No unsupported NOT NULL/check.                                                                               |
 | D-10 | Candidate preference            | Whether one active row per preference type is required.                                                                                        | No partial UNIQUE by default; add only if confirmed.                                                                                                                                                  | Product if enforcing one-active rule.                                                         | No active/type partial index now.                                                                            |
-| D-11 | Job dedup/source identity       | Canonical URL/key normalization, external-ID scope/case, merge/split and uncertain-listing process.                                            | Enforce ERD identity rules; choose deterministic normalization algorithm before discovery implementation.                                                                                             | Engineering for algorithm; product for merge/review behavior.                                 | No source URL UQ before normalization; no new version field.                                                 |
+| D-11 | Job dedup/source identity | Resolved for the approved Phase 3B posting sources. | Versioned exact posting keys, verified aliases, immutable snapshots and query observations; see §19. | Product and engineering approval recorded for Phase 3B. | No automatic merge or split of existing jobs and no raw source-URL uniqueness. |
 | D-12 | Application uniqueness          | Reapply after rejection/withdrawal? ERD explicitly requires UNIQUE candidate/job.                                                              | Current rule prohibits any second row; exception needs approved ERD/PRD change.                                                                                                                       | Product approval for exception only.                                                          | Do not weaken UQ or provide duplicate override.                                                              |
 | D-13 | Application states              | External status NULL until supported evidence is resolved; exact internal preparation tokens/additional duplicate values are not.              | Keep exact PRD external set; internal tokens remain unresolved VARCHAR. Duplicate uncertain blocks.                                                                                                   | Product for external status changes; engineering for internal states.                         | No synthetic employer state or closed “at least” duplicate set.                                              |
 | D-14 | Application document/answer     | Whether document-purpose and question-key tuple uniqueness is intended.                                                                        | Keep only PK/FKs until UI/source behavior determines cardinality.                                                                                                                                     | Product if it changes entry behavior.                                                         | Do not add suggested tuple UNIQUEs.                                                                          |
@@ -1034,18 +1090,63 @@ This is the only open-decision register. Product/legal decisions are distinguish
 | D-16 | Submission attempt              | Persist before I/O, but ERD has no explicit in-flight status. `uncertain` should not silently be redefined.                                    | Decide a safe semantics using only approved ERD state or obtain approved model change.                                                                                                                | Product + engineering safety review.                                                          | Submission automation blocked; do not invent `in_progress` or treat transport success as Submitted.          |
 | D-17 | Follow-up                       | Failed/uncertain delivery, retry/idempotency and outcome evidence not defined; ERD lacks attempt entity.                                       | Keep exact hash approval; edit creates new message/new approval; resolve delivery representation before sending.                                                                                      | Product; ERD revision if new entity/attribute needed.                                         | No attempt entity/status/retry policy invented.                                                              |
 | D-18 | Work authorization              | Meaning of verified, accepted evidence/source and declared-vs-verified workflow.                                                               | Preserve distinction; PRD says check where available.                                                                                                                                                 | Product.                                                                                      | Do not mark verified absent policy or add evidence fields.                                                   |
-| D-19 | Budget and usage                | Currency/FX, precision, reset boundary/timezone, expiry, refunds/taxes and reconciliation. Cap is candidate-wide, not per provider.            | Lock candidate budget setting; count settled actual + open reservations once; define policy before charging.                                                                                          | Product/finance.                                                                              | Charging/enforcement blocked until period/currency semantics set; no silent expiry or provider cap.          |
-| D-20 | Match score                     | Scale/precision/threshold meanings; PRD says relevance, not probability.                                                                       | Store numeric without range; define with matching feature.                                                                                                                                            | Product.                                                                                      | No 0–1 or 0–100 check/threshold.                                                                             |
-| D-21 | Flexible JSON                   | Payload schemas/versioning and validation boundary.                                                                                            | Keep relational links relational; validate at consuming service once defined.                                                                                                                         | Engineering; product if schema encodes behavior.                                              | No guessed shape checks/GIN indexes.                                                                         |
+| D-19 | Budget and usage | Phase 2C approves USD, UTC calendar months, zero default paid spending, explicit cap, and conservative reservations. | Keep unsettled exposure across periods. Settle proven receipts and freeze dispatch after a ceiling violation. | Product and finance govern later currencies, refunds and tax rules. | See the Phase 2C scope below. |
+| D-20 | Match score                     | Scale/precision/threshold meanings; PRD says relevance, not probability.                                                                       | Resolved for v1.0. See the Phase 5B matching policy and storage contract.                                                                                                                                            | Product.                                                                                      | NUMERIC(5,2), 0–100, with an unrounded 80% evidence gate.                                                                             |
+| D-21 | Flexible JSON                   | The `candidate_fact.fact_value` local MVP contract is resolved as application version 1: scalar strings for individual technical skills, languages, and professional links; `summary`/`details` records for education, employment, projects, and certifications. Other flexible JSON payloads remain open. | Validate the approved category-specific fact value before persistence; keep relational links relational. | Resolved for candidate facts by explicit user approval; other JSON contracts remain engineering/product decisions. | No new version column, JSONB shape CHECK, or guessed GIN index. |
 | D-22 | Retention/privacy               | Retention days/zero, erasure/anonymization, object deletion and evidence/audit exceptions.                                                     | Preserve history; approved scoped retention workflow.                                                                                                                                                 | Product/legal.                                                                                | No destructive purge or history deletion.                                                                    |
-| D-23 | Permission/consent              | `is_granted`/`revoked_at` meaning, regrant/version and current-state derivation.                                                               | Append history and specify state transitions.                                                                                                                                                         | Product.                                                                                      | No contradictory-state check or current-grant index based on guessed semantics.                              |
-| D-24 | Authentication                  | Approved password-storage contract: Argon2id v19; memory 19,456 KiB; time 2; parallelism 1; salt 16 bytes; hash 32 bytes; PHC-encoded string in the existing `password_hash VARCHAR(255)` column; no pepper initially. | Use `argon2-cffi` with explicit approved parameters. Verify through its verification API and rehash outdated parameters after successful verification when the authentication flow is implemented. Never log plaintext passwords or encoded hashes. | Resolved: approved by the user for this implementation. | Password storage contract resolved. Login, sessions/JWT, registration, reset, and rate limiting remain out of scope; no schema fields added. |
+| D-23 | Permission and consent | Phase 2C approves purpose- and disclosure-version-specific consent, recorded revocation and new records for regrant. | Check consent and privacy before dispatch and acceptance. Audit changes and retain history. | Other permission catalogs remain open. | See the Phase 2C scope below. |
+| D-24 | Authentication                  | Password storage: Argon2id v19; memory 19,456 KiB; time 2; parallelism 1; salt 16 bytes; hash 32 bytes; PHC string in existing `password_hash VARCHAR(255)`; no pepper. Access tokens: JWT Bearer, HS256, 30-minute lifetime; no refresh tokens or server-side revocation; logout discards the client token and issued tokens remain valid until expiry. | Reuse `argon2-cffi`; verify and rehash outdated hashes after successful login. Sign JWTs using `JWT_SECRET_KEY` from environment configuration, require at least 32 bytes, and validate signature, algorithm, subject, issued-at and expiration. Never log passwords, hashes, signing secrets or tokens. | Resolved by explicit user approval. | Resolved for this MVP; no session table or schema fields added. Password reset, email verification, OAuth and refresh tokens remain out of scope. |
 | D-25 | PostgreSQL/pgvector             | Production Postgres major, extension privileges/version, backups; embedding model/dimension/metric/index.                                      | PostgreSQL+pgvector architecture approved; local 16 only target; select vector details after model.                                                                                                   | Operations for prod; ML/product for model.                                                    | No vector column/dimension/index; production ops needs review.                                               |
 | D-26 | FK deletion                     | Any controlled cascade/anonymization needed under legal retention policy. PostgreSQL default is `NO ACTION`; design selects `RESTRICT`.        | Keep explicit RESTRICT unless retention decision approves another action.                                                                                                                             | Product/legal for destructive behavior.                                                       | No cascade or anonymization workflow.                                                                        |
 | D-27 | Notifications                   | Notification types and whether delivery beyond in-app is needed. PRD requires summaries/critical alerts; ERD has no channel entity.            | Keep ERD notification row; define in-app types.                                                                                                                                                       | Product before adding channels/entities.                                                      | No email/SMS/push/tracking schema.                                                                           |
 | D-28 | Indexes and sizing              | Query workload, retention volume, NUMERIC precision/rounding.                                                                                  | Retain indexes as recommendations; validate query plans; size precision at feature design.                                                                                                            | Engineering; monetary/score semantics per D-19/20.                                            | No guessed JSON/vector indexes or business ranges.                                                           |
+| D-29 | Initial candidate profile version | Resolved by explicit approval: use `profile_version=1` when creating the initial `candidate_profile` during registration.                       | Set the approved initial value in the registration transaction; do not add a schema default.                                          | Resolved by explicit user approval.                                                           | Resolved; no schema change.                                                                                  |
+
+### Phase 2B approved scope
+
+Role suggestions are advisory and start at `suggested`. The candidate need not enter a title. Every suggestion uses a model-supplied heuristic confidence in the inclusive range 0–1, with no default for omitted values. A valid inference can yield no suggestions. Stored batches are reused for the current profile version. Stale suggestions and evidence remain historical. An empty response is not durably reused because the role tables have no execution record.
+
+Registration still initializes `profile_version=1`. Migration `0007_role_profile_version` retains each existing version as its starting point without deriving unobservable past changes. New current-master changes and changes to eligible confirmed facts advance it transactionally. Pending-to-rejected reviews and corrections of pending facts do not change the eligible set. Confirming an eligible correction advances the version. The runtime role has no direct grant to update the version column.
+
+Migration `0008_role_suggestions` adds both role tables and the scoped persistence function. Inference admission uses a candidate advisory lock without an open transaction during model execution. Persistence takes the existing candidate profile row lock and rechecks the master ID, profile version, and fact fingerprint. The database validates evidence ownership and eligibility, and the runtime role writes the two tables only through the batch function.
+
+Zero paid expenditure is the default. Recorded, versioned consent and atomic budget reservation are prerequisites for sending real candidate facts to external providers as part of role inference. Phase 2C resolves the scoped lifecycle and accounting rules below. Sections 13–14 retain their restrictions outside that scope.
+
+### Phase 2C AI execution scope
+
+Revision `0009_ai_execution` adds `workflow_run`, `agent_run`, `budget_setting`, `budget_reservation`, `model_usage_record`, `user_consent`, `candidate_privacy_setting`, and `audit_log`. It uses the existing ERD columns, approved ownership keys, and restricted database functions. The AI workflow types are `resume_extraction`, `resume_recovery`, and `role_inference`. Workflow accounting uses `started`, `completed`, and `interrupted`. Each provider attempt has a separate agent run with a retry number and `started`, `completed`, or `uncertain` status. Reservations use `reserved`, `uncertain`, and `settled`. No unrelated catalog is resolved by these values.
+
+The two purposes are `resume_extraction`, including explicit recovery, and `role_inference`. A candidate accepts a published disclosure version. Revocation updates only `revoked_at`, and regrant creates a new consent row. Duplicate acceptance reuses the active consent. The ledger binds the grant ID for an execution, so revoking and regranting cannot reactivate an earlier execution. The database serializes consent and privacy changes with admission and result acceptance, and records append-only audit events for those changes.
+
+Missing privacy settings deny AI dispatch. A candidate explicitly supplies a positive retention preference and a storage choice at initial setup because the ERD requires both values. This phase implements no deletion or retention scheduler and leaves D-22 open. Resume dispatch additionally requires the document storage permission. No preferences are backfilled. Before each provider attempt and again in the result transaction, the service rechecks consent, privacy, and current master.
+
+The candidate-wide cap uses USD and an inclusive UTC calendar month. The effective paid cap is zero until explicitly configured. The ledger reserves the total bound for every allowed attempt at six decimal places, rounded up. It records complete receipts at eight decimal places and settles the summed charge at six decimal places, rounded up. Only known current-month settlements and all outstanding exposure count toward headroom. A late reconciliation of an earlier month's reservation counts in the month it is settled. No period reset, cap reduction, or process restart releases unsettled exposure. Costs above the ceiling freeze new execution until the operator reconciles and closes the incident.
+
+`model_usage_record` requires provider, model, token counts and cost. An incomplete receipt remains outstanding on the reservation and agent attempt. The ledger creates no usage row with fabricated fields. Only the migrator can attach a reliable receipt to an interrupted attempt. The runtime role has no direct mutation grants on the new tables. A role workflow's active reservation blocks concurrent external inference without holding a candidate lock during provider calls.
 
 ## 16. Cross-table ownership and referential-integrity audit
+
+### Candidate fact review implementation (local MVP)
+
+`candidate_fact_review` implements the ERD's nine attributes and action set (`confirm`, `correct`, `reject`). A review can target only a pending, unsuperseded fact from a completed parse run of the candidate's current master document. The candidate profile row is locked before review, so review and master replacement serialize. Duplicate and concurrent reviews of the same fact are rejected after the first committed review. A prior master’s facts remain historical and cannot become current confirmed facts automatically.
+
+Confirm and reject insert an append-only review row and change only the original fact's `verification_status` to `confirmed` or `rejected` in the same database transaction. A correction inserts a new pending fact with the same candidate, parse run, and fact category, sets `supersedes_fact_id` to the original, and records `resulting_fact_id` on the review row. The original fact and its status remain unchanged; supersession removes it from current eligibility. The corrected value is candidate supplied and receives no inherited resume excerpt or fabricated evidence. It requires a separate confirmation before becoming eligible. Review `previous_value` records the original value; `new_value` records the corrected value only for correction. Optional review notes remain nullable under D-09.
+
+The runtime role has SELECT, but no direct INSERT/UPDATE/DELETE, on review history. A narrow security-definer review function locks and validates ownership/current-master state and performs the atomic writes. Direct runtime `candidate_fact.verification_status` UPDATE remains denied. Triggers protect original fact fields and review history and verify review actor/result relationships. The future role inference read operation selects only confirmed, unsuperseded facts from completed runs on the current master; no fact is treated as verified merely because extraction or review progress completed. Onboarding completion still requires the separately approved service-level invariant from D-01.
+
+### Approved local MVP persistence decisions (2026-12-02)
+
+For the `resume_parse_run`, `candidate_fact`, and `fact_evidence` implementation, the following explicit approvals supersede earlier unresolved notes for these three tables only:
+
+- A parse run is one parsing and extraction attempt. Its status is `started`, then exactly one of `completed`, `failed`, or `interrupted`; terminal rows cannot be reopened or overwritten. `completed_at` is set on transition to any terminal state. A successful zero-fact result is valid but does not complete onboarding.
+- Failed/interrupted retries create new run IDs. An ordinary request for a completed source reuses persisted facts with their current review statuses. Concurrent admissions serialize on the candidate profile lock. A bounded stale `started` attempt becomes `interrupted` before a new attempt; it cannot later complete. No new table attributes or uniqueness constraint are added.
+- `candidate_fact.fact_value` uses application contract version 1: scalar JSON strings for individual `technical_skill`, `language`, and `professional_link` facts; JSON objects with `summary` (string) and `details` (string array) for coherent `education`, `employment_experience`, `project`, and `certification` records. Validate before persistence; do not add a JSONB shape CHECK or version column. New facts are server-assigned `pending`.
+- Current resume extraction evidence uses the server-assigned `resume_excerpt` evidence type. Persist source document ID, validated excerpt, and a one-based PDF page number when available. DOCX page number is NULL. Original immutable document and excerpt provide provenance; exact DOCX segment locations are not represented in the ERD. Do not persist raw model responses, prompts, or a copy of all extracted text.
+- Fact identity, value, ownership, provenance, and evidence are protected history. Future controlled status changes must be atomic with append-only `candidate_fact_review`; no general fact UPDATE grant is approved now. Corrections insert a new fact and preserve the original.
+- Before final persistence, lock the candidate and recheck ownership, document identity/hash/current-master flag, and run state. A replaced master interrupts the active attempt with no new facts/evidence. Prior facts/evidence remain historical and are not automatically active for the replacement.
+- Processing has three stages: short admission transaction, external parsing/extraction with no open database transaction during the LLM call, and short atomic final transaction. On final failure, roll back facts/evidence, then record a terminal run state in a separate transaction if possible. Database triggers enforce fact/parse candidate ownership and evidence source-document provenance; runtime grants permit only needed operations.
+- Evidence retention follows authorized document retention. Production privacy, account deletion, data erasure, and their history exceptions remain unresolved deployment prerequisites under D-22. No automatic purge or indefinite retention is approved.
+
 
 A normal FK verifies row existence only. “Composite possible” uses existing logical attributes plus alternate UNIQUE targets. Triggers listed below are database enforcement, not service-only validation. Optional composite FKs use PostgreSQL `MATCH SIMPLE`, so NULL optional components skip the comparison as intended.
 
@@ -1123,13 +1224,136 @@ Later tests must use PostgreSQL for partial indexes, composite FKs, NULL matchin
 
 ## 19. Readiness and implementation blockers
 
-This is a reconciled design, **not a ready-to-apply migration**. Affected implementation is blocked by: product-facing catalogs (D-03); any database-level at-least-one-master enforcement beyond the recommended onboarding-completion invariant (D-01); job canonicalization (D-11); approval/batch transitions (D-15); safe pre-I/O submission-attempt status (D-16); follow-up outcome/retry recording (D-17); work-authorization verification (D-18); currency and budget-period semantics (D-19); match-score scale (D-20); retention/deletion (D-22); permission lifecycle (D-23); and production Postgres/pgvector operations (D-25). Embedding features are blocked until model/dimension are selected. Independent A/B relationships can be prepared after schema-owner review; unresolved proposals remain out of migrations.
+This is a reconciled design. Phase 3B resolves the discovery scope of D-03,
+D-07 and D-11 as documented below. Outside the documented approved slices,
+affected implementation remains blocked by unresolved product-facing catalogs
+(D-03); database-level at-least-one-master enforcement beyond the recommended
+onboarding-completion invariant (D-01); approval/batch transitions (D-15);
+submission-attempt status (D-16); follow-up outcome/retry recording (D-17);
+work-authorization verification (D-18); currency and budget-period semantics
+(D-19); retention/deletion (D-22); permission lifecycle
+(D-23); and production Postgres/pgvector operations (D-25). Embeddings remain
+blocked until the model and dimension are selected.
+
+### Approved Phase 3B resolution of D-03, D-07 and D-11
+
+- `company_careers` / `public_api` describe the 14 approved public employer
+  boards. The operator's registry controls the boards and the database can
+  disable a seeded board. The provider/region/board tuple determines
+  `source_key`. The runtime role receives no table write grants for discovery.
+- A `job_discovery` workflow starts in `started`. One query per enabled source
+  starts in `pending`; `(workflow_run_id, source_id)` is unique. Candidate plus
+  run/role composite FKs enforce ownership. The combined query has no single
+  role ID. Final states are `completed`, `partial`, `failed`, or `interrupted`.
+  A valid empty result is completed; an incomplete usable result is partial;
+  a failure with no usable result is failed. A workflow is completed if all
+  queries complete, failed if all fail, and partial otherwise. Abandonment or
+  stale context takes precedence as interrupted. Pending source queries on an
+  interrupted run are also interrupted. Terminal rows are immutable.
+- `result_count` counts persisted query/listing observation links, before any
+  display cap. Source errors preserve previous observations and use bounded
+  sanitized codes. `executed_at` records query finalization time for evaluated
+  sources; unstarted queries skipped by the run time limit leave it NULL.
+- New jobs and listings start `uncertain`. Canonical job statuses are
+  `uncertain`, `verified_open`, `unavailable`. Source classifications remain
+  `reliable`, `invalid`, `expired`, `fake`, `uncertain`. Moving out of
+  uncertainty or reversing an adverse classification requires affirmative
+  evidence. Canonical unavailability requires evidence across all known
+  representations or explicit closure of the opportunity. Phase 3D.1 adds the
+  scoped verification and reopening rules below. Missing results and provider
+  failures do not change availability.
+- Normalize Greenhouse posting IDs to positive decimal strings and Lever IDs
+  to canonical lowercase UUIDs. The partial unique source/external-ID index
+  prevents duplicate listing rows. A canonical key is `posting-v1:` plus
+  lowercase hex SHA-256 of the UTF-8 compact JSON array
+  `[provider,region,lowercase_board_id,posting_id]`. A verified URL alias must
+  resolve to the same provider posting identity using its configured host and
+  path. Tracking queries and fragments are irrelevant to identity. Original
+  URLs are preserved. No current connector establishes a shared identity
+  across provider families. Existing duplicates need reviewed reconciliation;
+  no fuzzy merge, automatic split, URL-only ingestion, or raw URL uniqueness
+  is approved.
+- A snapshot hashes the normalized description and captured metadata
+  (company, title, location, provider work/contract labels, posted and source
+  update timestamps, original and explicitly supplied apply URLs). Hash
+  sorted-key compact UTF-8 JSON, include nulls, use UTC ISO timestamps, and
+  exclude retrieval time. Reuse unchanged snapshots. Persist late observations
+  with their correct historical snapshot without rolling back the latest
+  listing or canonical job. The optional first-query FK never changes.
+  Provider labels remain provenance while the canonical work/contract
+  catalogs remain unresolved.
+- `discovery_context` holds `profile_version` and `role_plan_digest`. The
+  latter is lowercase hex SHA-256 of PostgreSQL JSONB text in UTF-8 for the
+  role-ID-ordered arrays `[role_id,role_title,suggested_search_terms]`.
+  Hold a candidate advisory lock across the synchronous run, with no
+  transaction during HTTP. Finalize under the candidate row lock, rechecking
+  the context before publication. Recover abandoned runs only after acquiring
+  the same advisory lock. Final publication locks shared listing identities
+  in source key and external ID order.
+- Current saved results derive from successful or partial runs with the
+  candidate's current context and are unique per canonical job in the read
+  projection. Earlier observations remain accessible through owned run
+  history. `job_match` still requires analysis; Phase 3B uses no
+  `agent_run`, budget reservation or AI usage record.
+
+### Phase 3D.1 approved public job validation and requirement analysis
+
+Migration `0013_job_validation` depends on `0012_validation_read`. This is a
+scoped D-03 and D-11 resolution. Publication of the exact posting can set the
+source `reliable` and canonical job `verified_open`. An explicit past source
+deadline or provider inactivity can set that source `expired`. Canonical
+closure requires affirmative, current closure evidence for every known source.
+This slice has no provider signal for authoritative vacancy-wide closure.
+Explicit active status or a future provider deadline can reopen an expired
+source. `invalid` and `fake` remain excluded pending reviewed reclassification.
+Warnings and uncertain retrievals preserve the prior durable classifications.
+Versioned content and bounded observations are append-only. An older result
+cannot project over newer listing content or verification evidence.
+
+`job_requirement_analysis` has a distinct disclosure and opt-in. Its workflow
+uses the existing AI ledger states, with the current owned job snapshot as
+dispatch input. The existing profile-processing permission, explicit request
+authorization, verified route, reservation, and settlement apply. Only public
+listing text enters the model prompt. Existing consents keep their versions.
+`job_analysis` stores completed validated public outputs. Incomplete and
+failed outcomes may be shown to the requester and do not create `job_analysis`
+rows. Reuse requires exact immutable snapshot, schema, prompt, and configured
+provider/model identity with matching extraction bounds. The cache contains
+no private execution or candidate facts. The ERD `eligibility` field for this
+slice contains links to mandatory public evidence within the requirements JSON.
+
+D-18 requires explicit, relevant, candidate-confirmed work-authorization
+evidence. Missing, expired, ambiguous or geographically inapplicable evidence
+is unknown. The jurisdiction, evidence shape, expiry and review process for a
+structured candidate authorization record still require approval. This slice
+adds no personal-data columns or unscored candidate assessment entity.
+
+### Phase 5B matching policy and storage
+
+Policy `v1.0` resolves D-20 with a 0–100 relevance index and the
+35/25/15/15/10 weighted components documented in [Job Matching](Job_Matching.md).
+Unknown applicable groups remain in both denominators. Final scores require
+current completed analysis, a current confirmed snapshot, at least 80% unrounded
+weighted coverage and resolved mandatory conditions with meaningful evidence.
+Availability and eligibility remain separate. D-18 evidence collection stays deferred.
+
+The unique expression index binds candidate, job, exact analysis, profile
+version, fact snapshot hash, policy version, UTC evaluation day and role-evidence
+hash. Publication validates both hashes and the listing and profile context at
+write time. History remains append-only and runtime access uses scoped functions.
+Rank uses common policy, eligibility, availability and evidence coverage cohorts.
+
+`job_match_fact.relation_type` accepts `supports_requirement`,
+`documents_explicit_gap` and `supports_and_documents_explicit_gap`. The
+combined value needs 35 characters. The breakdown retains evidence roles at
+individual requirement level when one fact supports multiple findings.
+Unscored comparisons create no match row.
 
 ## 20. Final ERD/PRD reconciliation and change log
 
 ### 20.1 Independent ERD inventory
 
-The ERD Mermaid entity blocks and v1.2 table field rows were independently parsed and compared by exact entity and attribute names:
+At the original v1.2 audit, the ERD Mermaid entity blocks and v1.2 table field rows were independently parsed and compared by exact entity and attribute names. Later approved additions are recorded in the scoped implementation notes above.
 
 | Measure                         | ERD | v1.2 | Difference |
 | ------------------------------- | --: | ---: | ---------: |
@@ -1148,5 +1372,5 @@ The six-page approved PRD text was extracted and reviewed with the ERD. v1.2 pre
 - **Table definitions audited:** 45. Attribute rows audited: 358.
 - **Checks and allowed values audited:** v1.1 contains 21 table-level `Checks` clauses and 7 inline `CHECK in` declarations (28 CHECK source locations). Every enumerated/catalog note, numeric range, pattern, JSON-shape rule, unique proposal and database default across the 45 table definitions was also classified in sections 13–14. Active status/value checks are limited to explicitly exhaustive source lists; “at least/includes” lists are not closed.
 - **Material contradictions found and corrected:** 11: (1) withdrawn checks remained in table definitions; (2) document types said “minimum” but were treated as exhaustive; (3) required “at least/includes” values were treated as closed catalogs; (4) unapproved hash/email/default choices appeared settled; (5) at-most-one master was blurred with at-least-one; (6) exact account/profile/master participation did not address onboarding timing; (7) URL uniqueness assumed an unspecified normalizer; (8) table status/value proposals contradicted global withdrawal language; (9) attempt had no approved pre-I/O state; (10) budget amount/reset/currency/expiry semantics were assumed; (11) follow-up outcome/retry recording lacked an ERD representation. Resolved technical presentation is corrected; unresolved decisions are in section 15.
-- **Approval decisions:** 28 unique decisions are registered (D-01–D-28). 10 decisions require resolution by their designated owners before the affected behavior or implementation is finalized: D-03, D-15, D-16, D-17, D-18, D-19, D-20, D-22, D-23, and D-26. Ownership is not exclusively product/legal: it includes product, engineering safety, finance, and legal input as specified in the decision register. D-01 recommends an engineering onboarding-completion invariant consistent with the PRD; product approval is needed only if onboarding behavior changes. Other entries are conditional product approvals or engineering/security/operations choices; the table states which. No item was silently decided.
+- **Approval decisions:** 29 unique decisions are registered (D-01–D-29). 9 decisions require resolution by their designated owners before the affected behavior or implementation is finalized: D-03, D-15, D-16, D-17, D-18, D-19, D-22, D-23, and D-26. Ownership is not exclusively product/legal: it includes product, engineering safety, finance, and legal input as specified in the decision register. D-01 recommends an engineering onboarding-completion invariant consistent with the PRD; product approval is needed only if onboarding behavior changes. Other entries are conditional product approvals or engineering/security/operations choices; the table states which. No item was silently decided.
 - **Change log:** v1.2 is a new audited version. It preserves v1.1's useful physical table/relationship detail; removes unapproved rules from active CHECK clauses; classifies defaults, formats, ranges, status catalogs, uniqueness and JSON proposals; consolidates open decisions; and states cross-owner enforcement and implementation blockers. v1.0 and v1.1 are unchanged. No code, DDL, models, migrations, tests, Docker changes, commits or pushes were created.
